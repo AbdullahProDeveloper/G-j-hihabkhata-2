@@ -178,9 +178,12 @@
       .mob-cards { display: flex; }
       .desk-only { display: none !important; }
       .hide-sm { display: none !important; }
-      input, select, textarea { font-size: 16px; height: 42px; }
-      .btn { min-height: 38px; }
-      .btn-sm { min-height: 32px; }
+      input, select, textarea { font-size: 16px; min-height: 44px; scroll-margin-bottom: 140px; scroll-margin-top: 84px; }
+      textarea { min-height: 78px; }
+      .btn { min-height: 40px; }
+      .btn-sm { min-height: 34px; }
+      .modal-bg { align-items: flex-end; }
+      .modal { max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     }
 
     /* Tables & Typography */
@@ -976,7 +979,7 @@
       });
       const preparedItems = ordered.map(i => {
         const p = Object.assign({}, i.payload || {});
-        if (i.action === "PURCHASE" && !p.supplierName && p.supplierId) {
+        if ((i.action === "PURCHASE" || i.action === "SUPPLIER_PAYMENT") && !p.supplierName && p.supplierId) {
           const found = supLookup[String(p.supplierId)];
           if (found) {
             p.supplierName = found.name;
@@ -1624,11 +1627,11 @@
             </select>
           </div>
           <div class="grid grid-2">
-            <div class="field"><label>${state.posPayMethod === "CREDIT" ? t("ক্রেতার নাম *", "Customer Name *") : t("ক্রেতার নাম (ঐচ্ছিক)", "Customer Name (Optional)")}</label><input id="pos-cname" value="${esc(state.posCustName || "")}" oninput="state.posCustName=this.value" ${state.posPayMethod === "CREDIT" ? "required" : ""} placeholder="${state.posPayMethod === "CREDIT" ? "" : t("খালি রাখলে ফাঁকা থাকবে", "Leave blank if none")}" /></div>
-            <div class="field"><label>${t("মোবাইল", "Mobile")}</label><input id="pos-cmob" value="${esc(state.posCustMob || "")}" oninput="state.posCustMob=this.value" /></div>
+            <div class="field"><label>${state.posPayMethod === "CREDIT" ? t("ক্রেতার নাম *", "Customer Name *") : t("ক্রেতার নাম (ঐচ্ছিক)", "Customer Name (Optional)")}</label><input id="pos-cname" list="dl-customers" autocomplete="off" value="${esc(state.posCustName || "")}" oninput="state.posCustName=this.value;const _m=(state.data?.customers||[]).find(c=>String(c.name||'').toLowerCase()===this.value.trim().toLowerCase());if(_m&&_m.mobile){const _mb=document.getElementById('pos-cmob');if(_mb){_mb.value=cleanPhone11(_m.mobile);state.posCustMob=_mb.value;}}" ${state.posPayMethod === "CREDIT" ? "required" : ""} placeholder="${state.posPayMethod === "CREDIT" ? "" : t("খালি রাখলে ফাঁকা থাকবে", "Leave blank if none")}" /></div>
+            <div class="field"><label>${t("মোবাইল (১১ ডিজিট)", "Mobile (11 digits)")}</label><input id="pos-cmob" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" value="${esc(state.posCustMob || "")}" oninput="this.value=cleanPhone11(this.value);state.posCustMob=this.value" /></div>
           </div>
           ${state.posPayMethod === "CREDIT" ? `<div class="grid grid-2">
-            <div class="field"><label>${t("তাৎক্ষণিক জমা (BDT)", "Paid Now (BDT)")}</label><input id="pos-paid" type="number" min="0" step="any" value="${esc(state.posPaid || "0")}" oninput="state.posPaid=this.value;posToggleCreditMfs();posRefreshTotals()" /></div>
+            <div class="field"><label>${t("তাৎক্ষণিক জমা (BDT)", "Paid Now (BDT)")}</label><input id="pos-paid" type="number" inputmode="decimal" min="0" step="any" value="${esc(state.posPaid || "0")}" oninput="state.posPaid=this.value;posToggleCreditMfs();posRefreshTotals()" /></div>
             <div class="field"><label>${t("জমার মাধ্যম", "Down Pay Via")}</label><select id="pos-init-pay" onchange="state.posInitPayMethod=this.value;render()"><option value="CASH" ${state.posInitPayMethod === "CASH" ? "selected" : ""}>${t("নগদ (Cash)", "Cash")}</option><option value="MOBILE_BANKING" ${state.posInitPayMethod === "MOBILE_BANKING" ? "selected" : ""}>${t("মোবাইল ব্যাংকিং", "Mobile Banking")}</option></select></div>
           </div>` : ""}
           ${(state.posPayMethod === "MOBILE_BANKING" || (state.posPayMethod === "CREDIT" && state.posInitPayMethod === "MOBILE_BANKING")) ? `<div id="pos-mfs-box" style="display:${state.posPayMethod === "MOBILE_BANKING" || Number(state.posPaid || 0) > 0 ? "block" : "none"};background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px">
@@ -1636,7 +1639,7 @@
               <div class="field" style="margin-bottom:6px"><label>${t("প্রোভাইডার *", "Provider *")}</label><select id="pos-mprov" onchange="state.posMProv=this.value"><option value="bKash" ${state.posMProv==="bKash"?"selected":""}>bKash</option><option value="Nagad" ${state.posMProv==="Nagad"?"selected":""}>Nagad</option><option value="Rocket" ${state.posMProv==="Rocket"?"selected":""}>Rocket</option><option value="Upay" ${state.posMProv==="Upay"?"selected":""}>Upay</option><option value="Other" ${state.posMProv==="Other"?"selected":""}>Other</option></select></div>
               <div class="field" style="margin-bottom:6px"><label>${t("ট্রানজেকশন আইডি *", "TxID *")}</label><input id="pos-mtx" value="${esc(state.posMTx || "")}" oninput="state.posMTx=this.value" ${state.posPayMethod === "MOBILE_BANKING" || Number(state.posPaid || 0) > 0 ? "required" : ""} /></div>
             </div>
-            <div class="field" style="margin-bottom:0"><label>${t("প্রেরকের মোবাইল নম্বর (ঐচ্ছিক)", "Sender Mobile (Optional)")}</label><input id="pos-mnum" value="${esc(state.posMNum || "")}" oninput="state.posMNum=this.value" placeholder="01XXXXXXXXX" /></div>
+            <div class="field" style="margin-bottom:0"><label>${t("প্রেরকের মোবাইল নম্বর (ঐচ্ছিক, ১১ ডিজিট)", "Sender Mobile (Optional, 11 digits)")}</label><input id="pos-mnum" type="tel" inputmode="numeric" maxlength="11" value="${esc(state.posMNum || "")}" oninput="this.value=cleanPhone11(this.value);state.posMNum=this.value" placeholder="01XXXXXXXXX" /></div>
           </div>` : ""}
           <div style="padding-top:10px;border-top:1px solid var(--border);margin-bottom:10px">
             <div class="row between" style="font-size:13px;color:var(--muted)"><span>${t("সাবটোটাল", "Subtotal")}</span><span id="pos-sub-lbl" class="num">${bdt(sub)}</span></div>
@@ -2093,9 +2096,9 @@
           <div class="field"><label>${t("ব্যবসার ধরন", "Business Type")}</label><input id="st-type" value="${esc(s.businessType || "")}" /></div>
           <div class="field"><label>${t("ট্যাগলাইন", "Tagline")}</label><input id="st-tag" value="${esc(s.tagline || "")}" /></div>
           <div class="field"><label>${t("লাইসেন্স / BIN / TIN", "License / BIN / TIN")}</label><input id="st-lic" value="${esc(s.licenseNo || "")}" /></div>
-          <div class="field"><label>${t("প্রধান মোবাইল", "Primary Phone")}</label><input id="st-phone" value="${esc(s.phone || "")}" /></div>
-          <div class="field"><label>${t("বিকল্প মোবাইল", "Secondary Phone")}</label><input id="st-phone2" value="${esc(s.phone2 || "")}" /></div>
-          <div class="field"><label>${t("হোয়াটসঅ্যাপ", "WhatsApp")}</label><input id="st-wa" value="${esc(s.whatsapp || "")}" /></div>
+          <div class="field"><label>${t("প্রধান মোবাইল (১১ ডিজিট)", "Primary Phone (11 digits)")}</label><input id="st-phone" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)" value="${esc(s.phone || "")}" /></div>
+          <div class="field"><label>${t("বিকল্প মোবাইল (১১ ডিজিট)", "Secondary Phone (11 digits)")}</label><input id="st-phone2" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)" value="${esc(s.phone2 || "")}" /></div>
+          <div class="field"><label>${t("হোয়াটসঅ্যাপ (১১ ডিজিট)", "WhatsApp (11 digits)")}</label><input id="st-wa" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)" value="${esc(s.whatsapp || "")}" /></div>
           <div class="field"><label>${t("ইমেইল", "Email")}</label><input id="st-email" type="email" value="${esc(s.email || "")}" /></div>
           <div class="field"><label>${t("ওয়েবসাইট", "Website")}</label><input id="st-web" value="${esc(s.website || "")}" /></div>
           <div class="field"><label>${t("ফেসবুক পেজ", "Facebook")}</label><input id="st-fb" value="${esc(s.facebook || "")}" /></div>
@@ -2313,9 +2316,46 @@
     return out;
   }
 
-  // ---- Main Render ----
+  // ---- Mobile Phone 11-Digit Normalizer + Smart Datalists ----
+  function cleanPhone11(raw) {
+    return String(raw || "").replace(/\D/g, "").replace(/^88(?=01)/, "").slice(0, 11);
+  }
+  window.cleanPhone11 = cleanPhone11;
+  function buildGlobalDatalists() {
+    const uniq = (arr) => Array.from(new Set(arr.map(x => String(x || "").trim()).filter(Boolean))).slice(0, 45);
+    const custs = state.data?.customers || [];
+    const sups = state.data?.suppliers || [];
+    const exps = state.data?.expenses || [];
+    const prods = state.data?.products || [];
+    const opts = (arr) => arr.map(v => `<option value="${esc(v)}"></option>`).join("");
+    return `<datalist id="dl-customers">${opts(uniq(custs.map(c => c.name)))}</datalist>` +
+      `<datalist id="dl-cust-addrs">${opts(uniq(custs.map(c => c.address)))}</datalist>` +
+      `<datalist id="dl-suppliers">${opts(uniq(sups.map(s => s.name)))}</datalist>` +
+      `<datalist id="dl-sup-biz">${opts(uniq(sups.map(s => s.businessName)))}</datalist>` +
+      `<datalist id="dl-sup-addrs">${opts(uniq(sups.map(s => s.address)))}</datalist>` +
+      `<datalist id="dl-exp-titles">${opts(uniq(exps.map(x => x.title)))}</datalist>` +
+      `<datalist id="dl-prod-names">${opts(uniq(prods.map(p => p.name)))}</datalist>`;
+  }
+  // Keep focused input comfortably visible above mobile soft keyboard
+  if (!window.__sspFocusWired) {
+    window.__sspFocusWired = true;
+    document.addEventListener("focusin", (ev) => {
+      const el = ev.target;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) {
+        setTimeout(() => {
+          try { el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+        }, 280);
+      }
+    });
+  }
+
+  // ---- Main Render (with focus & caret preservation so mobile keyboard stays open) ----
   function render() {
     const root = document.getElementById("root");
+    const ae = document.activeElement;
+    const savedFocus = (ae && root.contains(ae) && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA"))
+      ? { id: ae.id || "", ph: ae.getAttribute("placeholder") || "", tag: ae.tagName, s: typeof ae.selectionStart === "number" ? ae.selectionStart : null, e: typeof ae.selectionEnd === "number" ? ae.selectionEnd : null }
+      : null;
     if (!state.apiUrl) {
       root.innerHTML = `<div class="auth-wrap"><form class="card auth-card" onsubmit="saveApiUrl(event)">
         <div class="row" style="gap:10px;margin-bottom:14px"><div class="brand-mark">${ico("store", "ico-sm")}</div><h2 style="margin:0;font-size:19px">Smart Shop Management Pro</h2></div>
@@ -2343,7 +2383,7 @@
             <p class="stat-label">${t("প্রথম অ্যাডমিন অ্যাকাউন্ট তৈরি করুন (একবারই)।", "Create your initial Admin account (one-time).")}</p>
             <div class="field"><label>${t("দোকানের নাম", "Shop Name")}</label><input id="su-shop" required value="আমার স্মার্ট শপ" /></div>
             <div class="field"><label>${t("পূর্ণ নাম", "Full Name")}</label><input id="su-name" required /></div>
-            <div class="grid grid-2"><div class="field"><label>${t("ইউজারনেম", "Username")}</label><input id="su-user" required /></div><div class="field"><label>${t("মোবাইল", "Mobile")}</label><input id="su-mob" /></div></div>
+            <div class="grid grid-2"><div class="field"><label>${t("ইউজারনেম", "Username")}</label><input id="su-user" autocomplete="username" required /></div><div class="field"><label>${t("মোবাইল (১১ ডিজিট)", "Mobile (11 digits)")}</label><input id="su-mob" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)" /></div></div>
             <div class="field"><label>${t("ইমেইল", "Email")}</label><input id="su-email" type="email" required /></div>
             <div class="field"><label>${t("পাসওয়ার্ড (৮+ অক্ষর)", "Password (8+)")}</label><input id="su-pass" type="password" minlength="8" required /></div>
             <button class="btn btn-primary" style="width:100%;height:42px">${t("চালু করুন", "Initialize Shop")}</button>
@@ -2464,7 +2504,22 @@
         <button onclick="state.mobileNavOpen=true;render()"><span class="bn-pill">${ico("menu")}</span><span>${t("মেনু", "More")}</span></button>
       </div></nav>
     </div>
+    ${buildGlobalDatalists()}
     ${state.modalHtml ? `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="sheet-grip"></div>${state.modalHtml}</div></div>` : ""}`;
+    if (savedFocus) {
+      let target = savedFocus.id ? document.getElementById(savedFocus.id) : null;
+      if (!target && savedFocus.ph) {
+        target = Array.from(root.querySelectorAll(savedFocus.tag)).find(el => el.getAttribute("placeholder") === savedFocus.ph) || null;
+      }
+      if (target) {
+        try {
+          target.focus({ preventScroll: true });
+          if (savedFocus.s !== null && typeof target.setSelectionRange === "function" && target.type !== "number" && target.type !== "date") {
+            target.setSelectionRange(savedFocus.s, savedFocus.e);
+          }
+        } catch {}
+      }
+    }
   }
 
   // ---- Action Handlers ----
@@ -2705,23 +2760,33 @@
   window.handleSetup = async (e) => {
     e.preventDefault();
     try {
-      const res = await api("auth.setup", { shopName: document.getElementById("su-shop").value, fullName: document.getElementById("su-name").value, username: document.getElementById("su-user").value, mobile: document.getElementById("su-mob").value, email: document.getElementById("su-email").value, password: document.getElementById("su-pass").value });
-      saveToken(res.token); state.user = res.user; state.workspaceUserId = ""; state.workspaceUser = null; state.data = null; state.needsSetup = false; await saveCache("offlineProfile", res.user); await loadQueue(); toast(t("অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে!", "Admin account initialized!"), "success"); await refreshData();
+      const mob = cleanPhone11(document.getElementById("su-mob").value);
+      if (mob && mob.length !== 11) { toast(t("মোবাইল নম্বর অবশ্যই ১১ ডিজিট হতে হবে।", "Mobile number must be exactly 11 digits."), "warning"); return; }
+      const res = await api("auth.setup", { shopName: document.getElementById("su-shop").value, fullName: document.getElementById("su-name").value, username: document.getElementById("su-user").value, mobile: mob, email: document.getElementById("su-email").value, password: document.getElementById("su-pass").value });
+      saveToken(res.token); state.user = res.user; state.workspaceUserId = ""; state.workspaceUser = null; state.data = null; state.needsSetup = false; state.view = "dashboard"; await saveCache("offlineProfile", res.user); await loadQueue(); toast(t("অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে!", "Admin account initialized!"), "success"); render(); await refreshData();
     } catch (err) { toast(err.message, "error"); }
   };
   window.handleLogin = async (e) => {
     e.preventDefault();
     try {
       const res = await api("auth.login", { identifier: document.getElementById("li-id").value, password: document.getElementById("li-pass").value });
-      saveToken(res.token); state.user = res.user; state.workspaceUserId = ""; state.workspaceUser = null; state.data = null; await saveCache("offlineProfile", res.user); await loadQueue(); toast(t("স্বাগতম!", "Welcome back!"), "success");
+      saveToken(res.token); state.user = res.user; state.workspaceUserId = ""; state.workspaceUser = null; state.data = null; state.view = "dashboard"; state.mobileNavOpen = false; state.notifOpen = false; await saveCache("offlineProfile", res.user); await loadQueue(); toast(t("স্বাগতম!", "Welcome back!"), "success"); render();
       if (state.offlineQueue.length) await syncOffline();
       await refreshData();
       if (state.user.role === "ADMIN") { loadAdminCenter(true); }
     } catch (err) { toast(err.message, "error"); }
   };
-  window.logout = async () => { try { await api("auth.logout"); } catch {} saveToken(""); state.user = null; state.workspaceUserId = ""; state.workspaceUser = null; state.data = null; state.offlineQueue = []; state.adminData = { users: [], resets: [], audit: [], recycle: [], loaded: false }; await saveCache("offlineProfile", null); render(); };
-  window.openRegisterModal = () => openModal(`<h3 style="margin-top:0">${t("নতুন রেজিস্ট্রেশন", "Create Account")}</h3><form onsubmit="doReg(event)"><div class="field"><label>${t("পূর্ণ নাম (ইউনিক) *", "Full Name *")}</label><input id="rg-name" required/></div><div class="field"><label>${t("ইউজারনেম (ইউনিক) *", "Username *")}</label><input id="rg-user" required/></div><div class="field"><label>${t("ইমেইল (ইউনিক) *", "Email *")}</label><input id="rg-email" type="email" required/></div><div class="field"><label>${t("মোবাইল নম্বর (ইউনিক) *", "Mobile *")}</label><input id="rg-mob" required/></div><div class="field"><label>${t("পাসওয়ার্ড (৮+ অক্ষর) *", "Password (8+) *")}</label><input id="rg-pass" type="password" minlength="8" required/></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল", "Cancel")}</button><button class="btn btn-primary">${t("আবেদন করুন", "Submit")}</button></div></form>`);
-  window.doReg = async (e) => { e.preventDefault(); try { const r = await api("auth.register", { fullName: document.getElementById("rg-name").value, username: document.getElementById("rg-user").value, email: document.getElementById("rg-email").value, mobile: document.getElementById("rg-mob").value, password: document.getElementById("rg-pass").value }); closeModal(); toast(r.message, "success"); } catch (err) { toast(err.message, "error"); } };
+  window.logout = async () => { try { await api("auth.logout"); } catch {} saveToken(""); state.user = null; state.workspaceUserId = ""; state.workspaceUser = null; state.data = null; state.view = "dashboard"; state.offlineQueue = []; state.adminData = { users: [], resets: [], audit: [], recycle: [], loaded: false }; await saveCache("offlineProfile", null); render(); };
+  window.openRegisterModal = () => openModal(`<h3 style="margin-top:0">${t("নতুন রেজিস্ট্রেশন", "Create Account")}</h3><form onsubmit="doReg(event)"><div class="field"><label>${t("পূর্ণ নাম (ইউনিক) *", "Full Name *")}</label><input id="rg-name" autocomplete="name" required/></div><div class="field"><label>${t("ইউজারনেম (ইউনিক) *", "Username *")}</label><input id="rg-user" autocomplete="username" required/></div><div class="field"><label>${t("ইমেইল (ইউনিক) *", "Email *")}</label><input id="rg-email" type="email" autocomplete="email" required/></div><div class="field"><label>${t("মোবাইল নম্বর (১১ ডিজিট, ইউনিক) *", "Mobile (11 digits, unique) *")}</label><input id="rg-mob" type="tel" inputmode="numeric" maxlength="11" pattern="[0-9]{11}" placeholder="01XXXXXXXXX" autocomplete="tel" oninput="this.value=cleanPhone11(this.value)" required/></div><div class="field"><label>${t("পাসওয়ার্ড (৮+ অক্ষর) *", "Password (8+) *")}</label><input id="rg-pass" type="password" minlength="8" autocomplete="new-password" required/></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল", "Cancel")}</button><button class="btn btn-primary">${t("আবেদন করুন", "Submit")}</button></div></form>`);
+  window.doReg = async (e) => {
+    e.preventDefault();
+    try {
+      const mob = cleanPhone11(document.getElementById("rg-mob").value);
+      if (mob.length !== 11) { toast(t("মোবাইল নম্বর অবশ্যই ১১ ডিজিট হতে হবে।", "Mobile number must be exactly 11 digits."), "warning"); return; }
+      const r = await api("auth.register", { fullName: document.getElementById("rg-name").value, username: document.getElementById("rg-user").value, email: document.getElementById("rg-email").value, mobile: mob, password: document.getElementById("rg-pass").value });
+      closeModal(); toast(r.message, "success");
+    } catch (err) { toast(err.message, "error"); }
+  };
   window.openRecoverModal = () => openModal(`<h3 style="margin-top:0">${t("পাসওয়ার্ড রিসেট (অ্যাডমিন অনুমোদিত)", "Password Reset")}</h3>
     <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px">
       <div class="stat-label mb"><strong>${t("ধাপ ১: অ্যাডমিনের কাছে রিকোয়েস্ট পাঠান", "Step 1: Request 6-digit code from Admin")}</strong></div>
@@ -3082,13 +3147,15 @@
     });
   };
 
-  window.openAddCustomer = () => openModal(`<h3 style="margin-top:0">${t("নতুন ক্রেতা যোগ করুন","Add Customer")}</h3><form onsubmit="doCus(event)"><div class="field"><label>${t("নাম *","Name *")}</label><input id="cu-n" required/></div><div class="field"><label>${t("মোবাইল","Mobile")}</label><input id="cu-m"/></div><div class="field"><label>${t("ঠিকানা","Address")}</label><input id="cu-a"/></div><div class="row mt" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল","Cancel")}</button><button class="btn btn-primary">${t("সংরক্ষণ","Save")}</button></div></form>`);
+  window.openAddCustomer = () => openModal(`<h3 style="margin-top:0">${t("নতুন ক্রেতা যোগ করুন","Add Customer")}</h3><form onsubmit="doCus(event)"><div class="field"><label>${t("নাম *","Name *")}</label><input id="cu-n" list="dl-customers" autocomplete="off" required/></div><div class="field"><label>${t("মোবাইল (১১ ডিজিট)","Mobile (11 digits)")}</label><input id="cu-m" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)"/></div><div class="field"><label>${t("ঠিকানা","Address")}</label><input id="cu-a" list="dl-cust-addrs"/></div><div class="row mt" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল","Cancel")}</button><button class="btn btn-primary">${t("সংরক্ষণ","Save")}</button></div></form>`);
   window.doCus = async (e) => {
     e.preventDefault();
     const form = e.target;
     await withSubmitLock("cus", async () => {
       const id = txId("CUS");
-      const payload = { id, clientTxId: id, name: document.getElementById("cu-n").value, mobile: document.getElementById("cu-m").value, address: document.getElementById("cu-a").value };
+      const mob = cleanPhone11(document.getElementById("cu-m").value);
+      if (mob && mob.length !== 11) { toast(t("মোবাইল নম্বর অবশ্যই ১১ ডিজিট হতে হবে।", "Mobile number must be exactly 11 digits."), "warning"); return; }
+      const payload = { id, clientTxId: id, name: document.getElementById("cu-n").value, mobile: mob, address: document.getElementById("cu-a").value };
       const applyOffline = async () => {
         if (state.data) state.data.customers = [{ id, customerCode: id.slice(-6), ...payload, totalSales: 0, totalPaid: 0, totalDue: 0 }, ...(state.data.customers || [])];
         form?.reset?.();
@@ -3128,13 +3195,15 @@
     }, form);
   };
 
-  window.openAddSupplier = () => openModal(`<h3 style="margin-top:0">${t("নতুন সাপ্লায়ার","Add Supplier")}</h3><form onsubmit="doSup(event)"><div class="field"><label>${t("নাম *","Name *")}</label><input id="sp-n" required/></div><div class="field"><label>${t("প্রতিষ্ঠানের নাম","Business")}</label><input id="sp-b"/></div><div class="field"><label>${t("মোবাইল","Mobile")}</label><input id="sp-m"/></div><div class="field"><label>${t("ঠিকানা","Address")}</label><input id="sp-a"/></div><div class="row mt" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল","Cancel")}</button><button class="btn btn-primary">${t("সংরক্ষণ","Save")}</button></div></form>`);
+  window.openAddSupplier = () => openModal(`<h3 style="margin-top:0">${t("নতুন সাপ্লায়ার","Add Supplier")}</h3><form onsubmit="doSup(event)"><div class="field"><label>${t("নাম *","Name *")}</label><input id="sp-n" list="dl-suppliers" autocomplete="off" required/></div><div class="field"><label>${t("প্রতিষ্ঠানের নাম","Business")}</label><input id="sp-b" list="dl-sup-biz"/></div><div class="field"><label>${t("মোবাইল (১১ ডিজিট)","Mobile (11 digits)")}</label><input id="sp-m" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)"/></div><div class="field"><label>${t("ঠিকানা","Address")}</label><input id="sp-a" list="dl-sup-addrs"/></div><div class="row mt" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল","Cancel")}</button><button class="btn btn-primary">${t("সংরক্ষণ","Save")}</button></div></form>`);
   window.doSup = async (e) => {
     e.preventDefault();
     const form = e.target;
     await withSubmitLock("sup", async () => {
       const tid = txId("SUP");
-      const payload = { id: tid, clientTxId: tid, name: document.getElementById("sp-n").value, businessName: document.getElementById("sp-b").value, mobile: document.getElementById("sp-m").value, address: document.getElementById("sp-a").value };
+      const mob = cleanPhone11(document.getElementById("sp-m").value);
+      if (mob && mob.length !== 11) { toast(t("মোবাইল নম্বর অবশ্যই ১১ ডিজিট হতে হবে।", "Mobile number must be exactly 11 digits."), "warning"); return; }
+      const payload = { id: tid, clientTxId: tid, name: document.getElementById("sp-n").value, businessName: document.getElementById("sp-b").value, mobile: mob, address: document.getElementById("sp-a").value };
       const applyOffline = async () => {
         if (state.data) state.data.suppliers = [{ id: tid, ...payload, totalPurchase: 0, totalPaid: 0, totalDue: 0 }, ...(state.data.suppliers || [])];
         form?.reset?.();
@@ -3145,13 +3214,14 @@
       catch (err) { if (isNetErr(err)) await applyOffline(); else toast(err.message, "error"); }
     }, form);
   };
-  window.openSupPay = (id, name, due) => openModal(`<h3 style="margin-top:0">${t("সাপ্লায়ার পেমেন্ট:","Pay Supplier:")} ${esc(name)}</h3><div class="stat-label mb">${t("বকেয়া:","Payable:")} ${bdt(due)}</div><form onsubmit="doSupPay(event,'${esc(id)}')"><div class="field"><label>${t("টাকার পরিমাণ *","Amount *")}</label><input id="spy-a" type="number" min="1" max="${due}" value="${due}" required/></div><div class="field"><label>${t("মাধ্যম","Method")}</label><select id="spy-m"><option value="CASH">${t("নগদ (ক্যাশবক্স)","Cash")}</option><option value="MOBILE_BANKING">${t("মোবাইল ব্যাংকিং","Mobile Banking")}</option></select></div><div class="row mt" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল","Cancel")}</button><button class="btn btn-primary">${t("পরিশোধ করুন","Pay")}</button></div></form>`);
+  window.openSupPay = (id, name, due) => openModal(`<h3 style="margin-top:0">${t("সাপ্লায়ার পেমেন্ট:","Pay Supplier:")} ${esc(name)}</h3><div class="stat-label mb">${t("বকেয়া:","Payable:")} ${bdt(due)}</div><form onsubmit="doSupPay(event,'${esc(id)}')"><div class="field"><label>${t("টাকার পরিমাণ *","Amount *")}</label><input id="spy-a" type="number" inputmode="decimal" min="1" max="${due}" value="${due}" required/></div><div class="field"><label>${t("মাধ্যম","Method")}</label><select id="spy-m"><option value="CASH">${t("নগদ (ক্যাশবক্স)","Cash")}</option><option value="MOBILE_BANKING">${t("মোবাইল ব্যাংকিং","Mobile Banking")}</option></select></div><div class="row mt" style="justify-content:flex-end"><button type="button" class="btn" onclick="closeModal()">${t("বাতিল","Cancel")}</button><button class="btn btn-primary">${t("পরিশোধ করুন","Pay")}</button></div></form>`);
   window.doSupPay = async (e, id) => {
     e.preventDefault();
     const form = e.target;
     await withSubmitLock("supPay-" + id, async () => {
       const tid = txId("SPY");
-      const payload = { clientTxId: tid, supplierId: id, amount: Number(document.getElementById("spy-a").value), paymentMethod: document.getElementById("spy-m").value };
+      const supObj = (state.data?.suppliers || []).find(x => x.id === id);
+      const payload = { clientTxId: tid, supplierId: id, supplierName: supObj?.name || "", supplierMobile: supObj?.mobile || "", amount: Number(document.getElementById("spy-a").value), paymentMethod: document.getElementById("spy-m").value };
       const applyOffline = async () => {
         if (state.data) {
           const dt = todayDhaka(), tm = nowTimeHM();
@@ -3229,8 +3299,8 @@
             <select id="pu-s">${sups.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select>
           </div>
           <div id="pu-sup-new-box" class="grid grid-2" style="display:${noSup ? "grid" : "none"};gap:8px;margin-top:4px">
-            <input id="pu-sn" placeholder="${t("সাপ্লায়ারের নাম *","Supplier name *")}" />
-            <input id="pu-sm" placeholder="${t("মোবাইল","Mobile")}" />
+            <input id="pu-sn" list="dl-suppliers" placeholder="${t("সাপ্লায়ারের নাম *","Supplier name *")}" />
+            <input id="pu-sm" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)" />
           </div>
         </div>
         <div class="field"><label>${t("পণ্য *","Product *")}</label>
@@ -3415,7 +3485,7 @@
   };
   window.openEditUserModal = (id) => {
     const u = (state.adminData.users||[]).find(x => x.id === id); if (!u) return;
-    openModal(`<h3 style="margin-top:0">${t("ইউজার তথ্য সম্পাদনা","Edit User")}</h3><form onsubmit="doEditUser(event,'${esc(u.id)}')"><div class="field"><label>Full Name *</label><input id="eu-name" value="${esc(u.fullName)}" required/></div><div class="field"><label>Username *</label><input id="eu-user" value="${esc(u.username)}" required/></div><div class="field"><label>Email *</label><input id="eu-email" type="email" value="${esc(u.email)}" required/></div><div class="field"><label>Mobile</label><input id="eu-mob" value="${esc(u.mobile||"")}"/></div><div class="field"><label>Role</label><select id="eu-role"><option value="USER" ${u.role==="USER"?"selected":""}>USER</option><option value="MANAGER" ${u.role==="MANAGER"?"selected":""}>MANAGER</option><option value="ADMIN" ${u.role==="ADMIN"?"selected":""}>ADMIN</option></select></div><button class="btn btn-primary">${t("সংরক্ষণ","Save")}</button> <button type="button" class="btn" onclick="closeModal()">Cancel</button></form>`);
+    openModal(`<h3 style="margin-top:0">${t("ইউজার তথ্য সম্পাদনা","Edit User")}</h3><form onsubmit="doEditUser(event,'${esc(u.id)}')"><div class="field"><label>Full Name *</label><input id="eu-name" value="${esc(u.fullName)}" required/></div><div class="field"><label>Username *</label><input id="eu-user" value="${esc(u.username)}" required/></div><div class="field"><label>Email *</label><input id="eu-email" type="email" value="${esc(u.email)}" required/></div><div class="field"><label>${t("মোবাইল (১১ ডিজিট)","Mobile (11 digits)")}</label><input id="eu-mob" type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" oninput="this.value=cleanPhone11(this.value)" value="${esc(u.mobile||"")}"/></div><div class="field"><label>Role</label><select id="eu-role"><option value="USER" ${u.role==="USER"?"selected":""}>USER</option><option value="MANAGER" ${u.role==="MANAGER"?"selected":""}>MANAGER</option><option value="ADMIN" ${u.role==="ADMIN"?"selected":""}>ADMIN</option></select></div><button class="btn btn-primary">${t("সংরক্ষণ","Save")}</button> <button type="button" class="btn" onclick="closeModal()">Cancel</button></form>`);
   };
   window.doEditUser = async (e, id) => {
     e.preventDefault();
@@ -3465,8 +3535,14 @@
     } catch (err) { toast(err.message, "error"); }
   };
 
-  // ---- 4-Mode Professional Shop Calculator (Alt+C) ----
-  const calcState = { tab: "std", expr: "", disp: "0", mem: 0, tape: [] };
+  // ---- 5-Tab Professional Shop Calculator Pro (Alt+C) with Persistent History, Search, Edit, Delete & Share ----
+  const CALC_HIST_KEY = "ssp_calc_history_v2";
+  const loadCalcHist = () => { try { const a = JSON.parse(localStorage.getItem(CALC_HIST_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+  const saveCalcHist = (arr) => { try { localStorage.setItem(CALC_HIST_KEY, JSON.stringify((arr || []).slice(0, 200))); } catch {} };
+  const calcNowLabel = () => { try { return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date()); } catch { return new Date().toLocaleString(); } };
+  const calcState = { tab: "std", expr: "", disp: "0", note: "", mem: 0, hist: loadCalcHist(), search: "", editId: "", confirmClear: false };
+  window.calcState = calcState;
+  window.saveCalcHist = saveCalcHist;
   function safeCalcEval(raw) {
     const norm = String(raw || "").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/\s+/g, "");
     if (!norm || !/^[0-9+\-*/().%]+$/.test(norm)) return null;
@@ -3486,8 +3562,72 @@
     const out = expr();
     return i === toks.length && Number.isFinite(out) ? Math.round(out * 10000) / 10000 : null;
   }
+  function pushCalcHist(mode, expr, result, note) {
+    if (!expr || result === "Error") return;
+    if (calcState.editId && mode === "STD") {
+      calcState.hist = calcState.hist.map(h => h.id === calcState.editId ? { ...h, expr, result, note: note || h.note, dateLabel: calcNowLabel() } : h);
+      calcState.editId = "";
+      toast(t("হিসাব আপডেট হয়েছে।", "Calculation updated."), "success");
+    } else {
+      calcState.hist.unshift({ id: "C-" + Date.now() + "-" + Math.floor(Math.random() * 999), mode, expr, result, note: String(note || "").trim(), dateLabel: calcNowLabel() });
+      calcState.hist = calcState.hist.slice(0, 200);
+    }
+    saveCalcHist(calcState.hist);
+  }
+  window.calcShareText = async (txt, title) => {
+    if (navigator.share) { try { await navigator.share({ title: title || "Calculation", text: txt }); return; } catch {} }
+    try { await navigator.clipboard.writeText(txt); toast(t("কপি হয়েছে — শেয়ার করুন!", "Copied to clipboard!"), "success"); } catch { toast(txt, "info"); }
+  };
+  window.calcSaveMode = (mode) => {
+    if (mode === "PROFIT") {
+      const b = Number(document.getElementById("cp-buy")?.value || 0), s = Number(document.getElementById("cp-sell")?.value || 0), q = Number(document.getElementById("cp-qty")?.value || 1);
+      const tp = (s - b) * q, mg = s > 0 ? ((s - b) / s) * 100 : 0;
+      pushCalcHist("PROFIT", `Buy ${b} → Sell ${s} × ${q}`, `${bdt(tp)} (${mg.toFixed(1)}%)`, t("লাভ-ক্ষতি হিসাব", "Profit calc"));
+    } else if (mode === "DISC") {
+      const bill = Number(document.getElementById("cd-bill")?.value || 0), val = Number(document.getElementById("cd-val")?.value || 0), md = document.getElementById("cd-mode")?.value || "pct";
+      const da = md === "pct" ? Math.min(bill, bill * val / 100) : Math.min(bill, val), pay = Math.max(0, bill - da);
+      pushCalcHist("DISC", `Bill ${bill} - ${val}${md==="pct"?"%":"৳"}`, bdt(pay), t("ছাড় ও ফেরত", "Discount"));
+    } else if (mode === "UNIT") {
+      const ty = document.getElementById("cu-type")?.value || "kg", rt = Number(document.getElementById("cu-rate")?.value || 0), am = Number(document.getElementById("cu-amt")?.value || 0);
+      const tot = (rt / (ty === "dozen" ? 12 : 1000)) * am;
+      pushCalcHist("UNIT", `৳${rt}/${ty} × ${am}${ty==="kg"?"g":ty==="litre"?"ml":"pc"}`, bdt(tot), t("ওজন/দর হিসাব", "Unit price"));
+    }
+    toast(t("হিসাব তালিকায় সংরক্ষিত হয়েছে!", "Saved to calculation log!"), "success");
+    openCalculator(calcState.tab);
+  };
+  window.calcDelItem = (id) => { calcState.hist = calcState.hist.filter(h => h.id !== id); saveCalcHist(calcState.hist); openCalculator("history"); };
+  window.calcEditItem = (id) => { calcState.editId = id; openCalculator("history"); };
+  window.calcSaveEdit = (id) => {
+    const n = (document.getElementById("ce-note")?.value || "").trim();
+    const ex = (document.getElementById("ce-expr")?.value || "").trim();
+    calcState.hist = calcState.hist.map(h => {
+      if (h.id !== id) return h;
+      let res = h.result;
+      if (h.mode === "STD" && ex) { const ev = safeCalcEval(ex); if (ev !== null) res = String(ev); }
+      return { ...h, note: n, expr: ex || h.expr, result: res, dateLabel: calcNowLabel() };
+    });
+    saveCalcHist(calcState.hist);
+    calcState.editId = "";
+    toast(t("হিসাব আপডেট হয়েছে।", "Calculation updated."), "success");
+    openCalculator("history");
+  };
+  window.calcUseItem = (id) => {
+    const h = calcState.hist.find(x => x.id === id);
+    if (!h) return;
+    calcState.expr = h.mode === "STD" ? h.expr : h.result;
+    calcState.disp = calcState.expr;
+    calcState.note = h.note || "";
+    calcState.editId = h.mode === "STD" ? h.id : "";
+    openCalculator("std");
+  };
+  window.calcShareItem = (id) => {
+    const h = calcState.hist.find(x => x.id === id);
+    if (!h) return;
+    const txt = [`Smart Shop Pro (${h.mode})`, h.note ? `${t("বিবরণ","Note")}: ${h.note}` : "", `${h.expr} = ${h.result}`, h.dateLabel].filter(Boolean).join("\n");
+    window.calcShareText(txt, h.note || "Calculation");
+  };
   window.calcPress = (k) => {
-    if (k === "C") { calcState.expr = ""; calcState.disp = "0"; }
+    if (k === "C") { calcState.expr = ""; calcState.disp = "0"; calcState.editId = ""; }
     else if (k === "BS") { calcState.expr = calcState.expr.slice(0, -1); calcState.disp = calcState.expr || "0"; }
     else if (k === "±") { const v = safeCalcEval(calcState.expr || calcState.disp); if (v !== null) { calcState.expr = String(-v); calcState.disp = calcState.expr; } }
     else if (k === "MC") calcState.mem = 0;
@@ -3495,9 +3635,15 @@
     else if (k === "M+") calcState.mem = Math.round((calcState.mem + (safeCalcEval(calcState.expr || calcState.disp) || 0)) * 10000) / 10000;
     else if (k === "M-") calcState.mem = Math.round((calcState.mem - (safeCalcEval(calcState.expr || calcState.disp) || 0)) * 10000) / 10000;
     else if (k === "=") {
-      const r = safeCalcEval(calcState.expr || calcState.disp);
+      const src = calcState.expr || calcState.disp;
+      const r = safeCalcEval(src);
       if (r === null) calcState.disp = "Error";
-      else { calcState.tape.unshift({ e: calcState.expr || calcState.disp, r: String(r) }); calcState.tape = calcState.tape.slice(0, 10); calcState.disp = String(r); calcState.expr = String(r); }
+      else {
+        pushCalcHist("STD", src, String(r), calcState.note);
+        calcState.note = "";
+        calcState.disp = String(r);
+        calcState.expr = String(r);
+      }
     } else {
       if (calcState.expr === "Error") calcState.expr = "";
       calcState.expr += k; calcState.disp = calcState.expr;
@@ -3522,6 +3668,26 @@
     const el = document.getElementById("cu-out");
     if (el) el.innerHTML = `<div class="stat-label">${t("মোট প্রদেয় দাম", "Exact Price")}</div><div class="num pos" style="font-size:26px;font-weight:700">${bdt(tot)}</div><div class="mono stat-label" style="font-size:11px">1 ${type==="kg"?"g":type==="litre"?"ml":"pc"} = ৳${unit.toFixed(4)}</div>`;
   };
+  window.calcRenderHistList = () => {
+    const box = document.getElementById("ch-list");
+    if (!box) return;
+    const q = String(calcState.search || "").trim().toLowerCase();
+    const list = q ? calcState.hist.filter(h => `${h.mode} ${h.note} ${h.expr} ${h.result} ${h.dateLabel}`.toLowerCase().includes(q)) : calcState.hist;
+    box.innerHTML = list.map(h => calcState.editId === h.id
+      ? `<div class="card" style="padding:10px;margin-bottom:8px;display:grid;gap:6px"><input id="ce-note" value="${esc(h.note||"")}" placeholder="${t("বিবরণ / নোট","Note")}" /><input id="ce-expr" class="mono" value="${esc(h.expr||"")}" /><div class="row" style="justify-content:flex-end;gap:6px"><button type="button" class="btn btn-sm" onclick="calcState.editId='';openCalculator('history')">${t("বাতিল","Cancel")}</button><button type="button" class="btn btn-sm btn-primary" onclick="calcSaveEdit('${esc(h.id)}')">${t("আপডেট","Save")}</button></div></div>`
+      : `<div class="card" style="padding:10px;margin-bottom:8px">
+          <div class="row between" style="font-size:10.5px;color:var(--muted)"><span class="badge-chip">${esc(h.mode)}</span><span class="mono">${esc(h.dateLabel||"")}</span></div>
+          ${h.note ? `<div style="font-size:12.5px;font-weight:600;margin-top:4px">${esc(h.note)}</div>` : ""}
+          <div class="mono stat-label" style="font-size:11.5px;word-break:break-all;margin-top:2px">${esc(h.expr)}</div>
+          <div class="num pos" style="font-size:16px;font-weight:700">= ${esc(h.result)}</div>
+          <div class="row mt" style="justify-content:flex-end;gap:6px;padding-top:6px;border-top:1px solid var(--border)">
+            <button type="button" class="btn btn-sm" onclick="calcUseItem('${esc(h.id)}')">${t("লোড","Use")}</button>
+            <button type="button" class="btn btn-sm" onclick="calcEditItem('${esc(h.id)}')">${t("এডিট","Edit")}</button>
+            <button type="button" class="btn btn-sm" onclick="calcShareItem('${esc(h.id)}')">${t("শেয়ার","Share")}</button>
+            <button type="button" class="btn btn-sm" style="color:var(--danger)" onclick="calcDelItem('${esc(h.id)}')">${t("মুছুন","Del")}</button>
+          </div>
+        </div>`).join("") || `<div class="stat-label" style="text-align:center;padding:24px">${t("কোনো হিসাব পাওয়া যায়নি।","No calculations found.")}</div>`;
+  };
   window.openCalculator = (tab = "std") => {
     calcState.tab = tab;
     const tabBtn = (k, lbl) => `<button type="button" class="${tab===k?'active':''}" onclick="openCalculator('${k}')">${lbl}</button>`;
@@ -3529,13 +3695,14 @@
     let body = "";
     if (tab === "std") {
       const kbtn = (lbl, val, cls = "ckey-num") => `<button type="button" class="ckey ${cls}" onclick="calcPress('${val}')">${lbl}</button>`;
-      const fs = calcState.disp.length > 10 ? 30 : 44;
-      body = `<div class="mob-calc-disp">
-        <div class="mono" style="font-size:13px;color:#94a3b8;min-height:18px;word-break:break-all">${calcState.mem?`M:${calcState.mem} · `:""}${esc(calcState.expr)}</div>
+      const fs = calcState.disp.length > 10 ? 30 : 42;
+      body = `<input value="${esc(calcState.note)}" oninput="calcState.note=this.value" placeholder="${t("হিসাবের নোট/বিবরণ (ঐচ্ছিক)...","Add note/label (optional)...")}" style="width:100%;height:36px;border-radius:10px;border:1px solid #1e293b;background:#0f172a;color:#fff;padding:0 10px;font-size:12.5px;margin-bottom:6px" />
+      <div class="mob-calc-disp">
+        <div class="mono" style="font-size:12.5px;color:#94a3b8;min-height:18px;word-break:break-all">${calcState.mem?`M:${calcState.mem} · `:""}${esc(calcState.expr)}</div>
         <div class="num" style="font-size:${fs}px;font-weight:700;line-height:1.08;color:#fff;word-break:break-all">${esc(calcState.disp)}</div>
-        <div class="mono" style="font-size:16px;color:#34d399;min-height:22px;margin-top:4px">${liveRes!==null && String(liveRes)!==calcState.disp ? "= " + liveRes : ""}</div>
+        <div class="mono" style="font-size:15px;color:#34d399;min-height:20px;margin-top:4px">${liveRes!==null && String(liveRes)!==calcState.disp ? "= " + liveRes : ""}</div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:9px">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px">
         <button type="button" class="ckey-mem" onclick="calcPress('MC')">MC</button>
         <button type="button" class="ckey-mem" onclick="calcPress('MR')">MR</button>
         <button type="button" class="ckey-mem" onclick="calcPress('M+')">M+</button>
@@ -3549,25 +3716,40 @@
         ${kbtn("±","±","ckey-fn")}${kbtn("0","0")}${kbtn(".",".")}${kbtn("=","=","ckey-eq")}
       </div>`;
     } else if (tab === "profit") {
-      body = `<div class="mob-calc-form"><div class="grid grid-2"><div class="field"><label>${t("কেনা দাম ৳", "Buy Price ৳")}</label><input id="cp-buy" type="number" step="any" oninput="calcUpdateProfit()" /></div><div class="field"><label>${t("বিক্রয় দাম ৳", "Sell Price ৳")}</label><input id="cp-sell" type="number" step="any" oninput="calcUpdateProfit()" /></div></div>
-      <div class="field"><label>${t("পরিমাণ", "Qty")}</label><input id="cp-qty" type="number" value="1" step="any" oninput="calcUpdateProfit()" /></div>
-      <div class="card" id="cp-out" style="background:var(--surface-2);display:grid;gap:6px;font-size:13px">${t("মান লিখুন...", "Enter values...")}</div></div>`;
+      body = `<div class="mob-calc-form"><div class="grid grid-2"><div class="field"><label>${t("কেনা দাম ৳", "Buy Price ৳")}</label><input id="cp-buy" type="number" inputmode="decimal" step="any" oninput="calcUpdateProfit()" /></div><div class="field"><label>${t("বিক্রয় দাম ৳", "Sell Price ৳")}</label><input id="cp-sell" type="number" inputmode="decimal" step="any" oninput="calcUpdateProfit()" /></div></div>
+      <div class="field"><label>${t("পরিমাণ", "Qty")}</label><input id="cp-qty" type="number" inputmode="decimal" value="1" step="any" oninput="calcUpdateProfit()" /></div>
+      <div class="card mb" id="cp-out" style="background:var(--surface-2);display:grid;gap:6px;font-size:13px">${t("মান লিখুন...", "Enter values...")}</div>
+      <div class="grid grid-2"><button type="button" class="btn btn-primary btn-sm" onclick="calcSaveMode('PROFIT')">${t("তালিকায় সেভ", "Save to Log")}</button><button type="button" class="btn btn-sm" onclick="calcShareText('Buy '+((document.getElementById('cp-buy')||{}).value||0)+' → Sell '+((document.getElementById('cp-sell')||{}).value||0),'Profit')">${t("শেয়ার", "Share")}</button></div></div>`;
     } else if (tab === "discount") {
-      body = `<div class="mob-calc-form"><div class="field"><label>${t("মোট বিল ৳", "Total Bill ৳")}</label><input id="cd-bill" type="number" step="any" oninput="calcUpdateDisc()" /></div>
-      <div class="grid grid-2"><div class="field"><label>${t("ধরন", "Type")}</label><select id="cd-mode" onchange="calcUpdateDisc()"><option value="pct">%</option><option value="flat">৳ Flat</option></select></div><div class="field"><label>${t("ছাড়", "Discount")}</label><input id="cd-val" type="number" step="any" oninput="calcUpdateDisc()" /></div></div>
-      <div class="field"><label>${t("ক্রেতার দেওয়া নগদ ৳", "Cash Received ৳")}</label><input id="cd-cash" type="number" step="any" oninput="calcUpdateDisc()" /></div>
-      <div class="card" id="cd-out" style="background:var(--surface-2);display:grid;gap:6px;font-size:13px">${t("মান লিখুন...", "Enter values...")}</div></div>`;
-    } else {
+      body = `<div class="mob-calc-form"><div class="field"><label>${t("মোট বিল ৳", "Total Bill ৳")}</label><input id="cd-bill" type="number" inputmode="decimal" step="any" oninput="calcUpdateDisc()" /></div>
+      <div class="grid grid-2"><div class="field"><label>${t("ধরন", "Type")}</label><select id="cd-mode" onchange="calcUpdateDisc()"><option value="pct">%</option><option value="flat">৳ Flat</option></select></div><div class="field"><label>${t("ছাড়", "Discount")}</label><input id="cd-val" type="number" inputmode="decimal" step="any" oninput="calcUpdateDisc()" /></div></div>
+      <div class="field"><label>${t("ক্রেতার দেওয়া নগদ ৳", "Cash Received ৳")}</label><input id="cd-cash" type="number" inputmode="decimal" step="any" oninput="calcUpdateDisc()" /></div>
+      <div class="card mb" id="cd-out" style="background:var(--surface-2);display:grid;gap:6px;font-size:13px">${t("মান লিখুন...", "Enter values...")}</div>
+      <button type="button" class="btn btn-primary btn-sm" style="width:100%" onclick="calcSaveMode('DISC')">${t("তালিকায় সেভ করুন", "Save to Log")}</button></div>`;
+    } else if (tab === "unit") {
       body = `<div class="mob-calc-form"><div class="field"><label>${t("একক", "Unit")}</label><select id="cu-type" onchange="calcUpdateUnit()"><option value="kg">${t("কেজি → গ্রাম", "Kg → g")}</option><option value="litre">${t("লিটার → মি.লি.", "L → ml")}</option><option value="dozen">${t("ডজন → পিস", "Dozen → pcs")}</option></select></div>
-      <div class="grid grid-2"><div class="field"><label>${t("একক দর ৳", "Base Rate ৳")}</label><input id="cu-rate" type="number" step="any" oninput="calcUpdateUnit()" /></div><div class="field"><label>${t("পরিমাণ (g/ml/pcs)", "Amount")}</label><input id="cu-amt" type="number" value="250" step="any" oninput="calcUpdateUnit()" /></div></div>
-      <div class="card" id="cu-out" style="background:var(--surface-2);text-align:center">${t("মান লিখুন...", "Enter values...")}</div></div>`;
+      <div class="grid grid-2"><div class="field"><label>${t("একক দর ৳", "Base Rate ৳")}</label><input id="cu-rate" type="number" inputmode="decimal" step="any" oninput="calcUpdateUnit()" /></div><div class="field"><label>${t("পরিমাণ (g/ml/pcs)", "Amount")}</label><input id="cu-amt" type="number" inputmode="decimal" value="250" step="any" oninput="calcUpdateUnit()" /></div></div>
+      <div class="card mb" id="cu-out" style="background:var(--surface-2);text-align:center">${t("মান লিখুন...", "Enter values...")}</div>
+      <button type="button" class="btn btn-primary btn-sm" style="width:100%" onclick="calcSaveMode('UNIT')">${t("তালিকায় সেভ করুন", "Save to Log")}</button></div>`;
+    } else {
+      body = `<div class="mob-calc-form">
+        <div class="row mb" style="gap:6px">
+          <input id="ch-search" class="grow" placeholder="${t("নোট, হিসাব, ফলাফল বা তারিখ খুঁজুন...","Search note, expr, result, date...")}" value="${esc(calcState.search||"")}" oninput="calcState.search=this.value;calcRenderHistList()" />
+          ${calcState.hist.length ? (calcState.confirmClear ? `<button type="button" class="btn btn-sm" style="background:var(--danger);color:#fff;border-color:var(--danger)" onclick="calcState.hist=[];saveCalcHist([]);calcState.confirmClear=false;openCalculator('history')">${t("নিশ্চিত","Yes")}</button><button type="button" class="btn btn-sm" onclick="calcState.confirmClear=false;openCalculator('history')">${t("না","No")}</button>` : `<button type="button" class="btn btn-sm" style="color:var(--danger)" onclick="calcState.confirmClear=true;openCalculator('history')">${t("সব মুছুন","Clear")}</button>`) : ""}
+        </div>
+        <div id="ch-list" style="max-height:52dvh;overflow-y:auto"></div>
+      </div>`;
     }
     openModal(`<div class="mob-calc-wrap">
       <div class="row between" style="margin-bottom:10px">
-        <strong style="font-size:15px;display:flex;align-items:center;gap:8px;color:#fff">${ico("calc", "ico-sm")} ${t("স্মার্ট ক্যালকুলেটর", "Smart Calculator")}</strong>
-        <button type="button" onclick="closeModal()" style="border:0;background:#1e293b;color:#cbd5e1;width:32px;height:32px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center">${ico("x", "ico-sm")}</button>
+        <strong style="font-size:15px;display:flex;align-items:center;gap:8px;color:#fff">${ico("calc", "ico-sm")} ${t("স্মার্ট ক্যালকুলেটর প্রো", "Smart Calculator Pro")}</strong>
+        <div class="row" style="gap:6px">
+          ${tab === "std" ? `<button type="button" onclick="calcShareText((calcState.note?calcState.note+'\\n':'')+(calcState.expr||calcState.disp)+' = '+calcState.disp, calcState.note||'Calc')" style="border:0;background:#1e293b;color:#34d399;padding:0 9px;height:32px;border-radius:10px;cursor:pointer;font-size:11px;font-weight:600">${t("শেয়ার","Share")}</button>` : ""}
+          <button type="button" onclick="closeModal()" style="border:0;background:#1e293b;color:#cbd5e1;width:32px;height:32px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center">${ico("x", "ico-sm")}</button>
+        </div>
       </div>
-      <div class="mob-calc-tabs">${tabBtn("std", t("সাধারণ", "Std"))}${tabBtn("profit", t("লাভ-ক্ষতি", "Profit"))}${tabBtn("discount", t("ছাড়", "Disc"))}${tabBtn("unit", t("ওজন/দর", "Unit"))}</div>${body}</div>`);
+      <div class="mob-calc-tabs" style="grid-template-columns:repeat(5,1fr)">${tabBtn("std", t("সাধারণ", "Std"))}${tabBtn("profit", t("লাভ", "Profit"))}${tabBtn("discount", t("ছাড়", "Disc"))}${tabBtn("unit", t("ওজন", "Unit"))}${tabBtn("history", `${t("তালিকা","Log")}${calcState.hist.length?`(${calcState.hist.length})`:""}`)}</div>${body}</div>`);
+    if (tab === "history") setTimeout(() => window.calcRenderHistList(), 0);
   };
   window.updatePosChange = (sub) => {
     const el = document.getElementById("pos-change-out");
