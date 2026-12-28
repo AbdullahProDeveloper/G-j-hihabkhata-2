@@ -1,5 +1,5 @@
-const CACHE_NAME = 'smartshop-pro-gh-v9';
-const EXT_CACHE = 'smartshop-pro-gh-ext-v9';
+const CACHE_NAME = 'smartshop-pro-gh-v10';
+const EXT_CACHE = 'smartshop-pro-gh-ext-v10';
 const ASSETS = [
   './',
   './index.html',
