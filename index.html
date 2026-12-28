@@ -959,9 +959,33 @@
     state.syncing = true; render();
     try {
       const ordered = sortQueueItems(state.offlineQueue);
-      const res = await api("sync.batch", {
-        items: ordered.map(i => ({ clientTxId: i.clientTxId, action: i.action, ownerUserId: i.ownerUserId, createdAt: i.createdAt, payload: i.payload }))
+      // Build local supplier lookup so legacy/offline temp IDs (OFF-SUP-...) always resolve with their real name & mobile
+      const supLookup = {};
+      (state.data?.suppliers || []).forEach(s => {
+        if (s && s.id && s.name) supLookup[String(s.id)] = { name: String(s.name), mobile: String(s.mobile || "") };
       });
+      ordered.forEach(i => {
+        const p = i.payload || {};
+        if (i.action === "SUPPLIER" && p.name) {
+          const info = { name: String(p.name), mobile: String(p.mobile || "") };
+          if (p.id) supLookup[String(p.id)] = info;
+          if (i.clientTxId) supLookup[String(i.clientTxId)] = info;
+        } else if (i.action === "PURCHASE" && p.supplierName && i.clientTxId) {
+          supLookup["OFF-SUP-" + String(i.clientTxId).slice(-5)] = { name: String(p.supplierName), mobile: String(p.supplierMobile || "") };
+        }
+      });
+      const preparedItems = ordered.map(i => {
+        const p = Object.assign({}, i.payload || {});
+        if (i.action === "PURCHASE" && !p.supplierName && p.supplierId) {
+          const found = supLookup[String(p.supplierId)];
+          if (found) {
+            p.supplierName = found.name;
+            if (!p.supplierMobile && found.mobile) p.supplierMobile = found.mobile;
+          }
+        }
+        return { clientTxId: i.clientTxId, action: i.action, ownerUserId: i.ownerUserId, createdAt: i.createdAt, payload: p };
+      });
+      const res = await api("sync.batch", { items: preparedItems });
       let ok = 0, errCnt = 0, firstErr = "";
       for (const r of (res.results || [])) {
         if (r.status === "SYNCED" || r.status === "DUPLICATE") { await dequeueOffline(r.clientTxId); ok++; }
@@ -990,6 +1014,42 @@
     }
     finally { state.syncing = false; render(); }
   }
+  window.syncOffline = syncOffline;
+  window.removeQueuedTx = async (clientTxId) => {
+    await dequeueOffline(clientTxId);
+    await loadQueue();
+    toast(t("কিউ থেকে এন্ট্রি সরানো হয়েছে।", "Queued entry removed."), "success");
+    if (state.offlineQueue.length) window.openQueueModal();
+    else closeModal();
+    render();
+  };
+  window.openQueueModal = () => {
+    const items = sortQueueItems(state.offlineQueue);
+    const rows = items.map(it => {
+      const p = it.payload || {};
+      const detail = it.action === "PURCHASE"
+        ? (p.supplierName || p.supplierId || "")
+        : it.action === "SALE"
+          ? (p.customerName || "")
+          : (p.name || p.title || "");
+      return `<div class="mob-card" style="margin-bottom:8px">
+        <div class="row between">
+          <div>
+            <strong>${esc(it.action)}</strong>${detail ? ` · ${esc(detail)}` : ""}
+            <div class="stat-label mono" style="font-size:11px">${esc(it.clientTxId)}</div>
+            ${it.lastError ? `<div class="neg" style="font-size:11px;margin-top:3px">${esc(it.lastError)}</div>` : ""}
+          </div>
+          <button type="button" class="btn btn-sm" style="color:var(--danger)" onclick="removeQueuedTx('${esc(it.clientTxId)}')">${t("বাদ দিন", "Remove")}</button>
+        </div>
+      </div>`;
+    }).join("") || `<div class="stat-label">${t("কোনো পেন্ডিং এন্ট্রি নেই।", "No pending entries.")}</div>`;
+    openModal(`<h3 style="margin-top:0">${t("অফলাইন সিঙ্ক কিউ", "Offline Sync Queue")} (${items.length})</h3>
+      <div style="max-height:55vh;overflow-y:auto;margin-bottom:12px">${rows}</div>
+      <div class="row" style="justify-content:flex-end;gap:8px">
+        <button type="button" class="btn" onclick="closeModal()">${t("বন্ধ করুন", "Close")}</button>
+        ${items.length ? `<button type="button" class="btn btn-primary" onclick="closeModal();syncOffline()">${ico("refresh","ico-sm")} ${t("এখনই সিঙ্ক করুন", "Sync Now")}</button>` : ""}
+      </div>`);
+  };
 
   window.addEventListener("online", () => {
     state.isOnline = true;
@@ -2123,9 +2183,11 @@
             </div>
             <div class="row">
               <button class="btn btn-sm" ${(!state.isOnline || !state.offlineQueue.length || state.syncing) ? "disabled" : ""} onclick="syncOffline()">${ico("refresh", state.syncing ? "ico-sm spin" : "ico-sm")} ${t("সিঙ্ক করুন", "Sync Now")}</button>
+              ${state.offlineQueue.length ? `<button class="btn btn-sm" onclick="openQueueModal()">${t("কিউ দেখুন", "View Queue")}</button>` : ""}
               <button class="btn btn-sm" onclick="doRefreshCache()">${t("ক্যাশ রিফ্রেশ", "Refresh Cache")}</button>
             </div>
           </div>
+          ${(() => { const errs = state.offlineQueue.filter(x => x.lastError); return errs.length ? `<div class="stat-label neg" style="margin-top:8px;font-size:11px">${errs.length} ${t("টি এন্ট্রিতে সমস্যা:", "item(s) with error:")} ${esc(errs[0].lastError)}</div>` : ""; })()}
         </div>
         <div class="card mb-lg">
           <div class="row" style="gap:10px;margin-bottom:10px"><div class="stat-ico info">${ico("bell", "ico-sm")}</div><div><strong>${t("স্মার্ট নোটিফিকেশন ও সাউন্ড", "Smart Notifications & Sound")}</strong><div class="stat-label">${t("ডেস্কটপ অ্যালার্ট এবং লেনদেন সম্পন্ন হলে মৃদু সাউন্ড।", "Desktop alerts and gentle chimes on transactions.")}</div></div></div>
@@ -3026,7 +3088,7 @@
     const form = e.target;
     await withSubmitLock("cus", async () => {
       const id = txId("CUS");
-      const payload = { clientTxId: id, name: document.getElementById("cu-n").value, mobile: document.getElementById("cu-m").value, address: document.getElementById("cu-a").value };
+      const payload = { id, clientTxId: id, name: document.getElementById("cu-n").value, mobile: document.getElementById("cu-m").value, address: document.getElementById("cu-a").value };
       const applyOffline = async () => {
         if (state.data) state.data.customers = [{ id, customerCode: id.slice(-6), ...payload, totalSales: 0, totalPaid: 0, totalDue: 0 }, ...(state.data.customers || [])];
         form?.reset?.();
@@ -3072,7 +3134,7 @@
     const form = e.target;
     await withSubmitLock("sup", async () => {
       const tid = txId("SUP");
-      const payload = { clientTxId: tid, name: document.getElementById("sp-n").value, businessName: document.getElementById("sp-b").value, mobile: document.getElementById("sp-m").value, address: document.getElementById("sp-a").value };
+      const payload = { id: tid, clientTxId: tid, name: document.getElementById("sp-n").value, businessName: document.getElementById("sp-b").value, mobile: document.getElementById("sp-m").value, address: document.getElementById("sp-a").value };
       const applyOffline = async () => {
         if (state.data) state.data.suppliers = [{ id: tid, ...payload, totalPurchase: 0, totalPaid: 0, totalDue: 0 }, ...(state.data.suppliers || [])];
         form?.reset?.();
@@ -3215,8 +3277,9 @@
       const paid = Math.round(Math.min(total, Math.max(0, paidInput)) * 100) / 100;
       const isNewSup = document.getElementById("pu-is-new-sup")?.value === "1";
       const supId = isNewSup ? "" : (document.getElementById("pu-s")?.value || "");
-      const supName = isNewSup ? (document.getElementById("pu-sn")?.value || "").trim() : "";
-      const supMob = isNewSup ? (document.getElementById("pu-sm")?.value || "").trim() : "";
+      const selectedSupObj = !isNewSup && supId ? (state.data?.suppliers || []).find(s => s.id === supId) : null;
+      const supName = isNewSup ? (document.getElementById("pu-sn")?.value || "").trim() : String(selectedSupObj?.name || "").trim();
+      const supMob = isNewSup ? (document.getElementById("pu-sm")?.value || "").trim() : String(selectedSupObj?.mobile || "").trim();
       if (isNewSup && !supName) { toast(t("সাপ্লায়ারের নাম লিখুন।", "Enter supplier name."), "warning"); return; }
       if (!isNewSup && !supId) { toast(t("সাপ্লায়ার নির্বাচন করুন।", "Select a supplier."), "warning"); return; }
       const dt = document.getElementById("pu-dt")?.value || todayDhaka();
